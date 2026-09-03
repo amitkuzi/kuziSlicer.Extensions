@@ -1,0 +1,15 @@
+{
+  "name": "kuziSlicer-extensions",
+  "version": "0.1.0",
+  "description": "Plugin ecosystem for kuziSlicer desktop application",
+  "type": "module",
+  "scripts": {
+    "dev": "tsc --watch",
+    "build": "tsc",
+    "clean": "rm -rf dist/ plugins/*/dist"
+  },
+  "dependencies": {
+    "typescript": "^5.1.0"
+  },
+  "devDependencies": {}
+}

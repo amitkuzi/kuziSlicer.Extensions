@@ -1,0 +1,14 @@
+{
+  "name": "kuziSlicer-example-plugin",
+  "version": "0.1.0",
+  "description": "Example plugin for kuziSlicer",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.1.0"
+  }
+}
