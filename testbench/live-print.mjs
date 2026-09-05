@@ -62,7 +62,9 @@ const remoteFileName = await sdcp.resolveStoredFileName(ip, mainboardId, fileNam
 console.log(`  uploaded, resolved stored name: ${remoteFileName}`)
 
 console.log('Sending start-print command ...')
-await sdcp.startPrint(ip, mainboardId, remoteFileName)
+// Generous timeout: on this printer's weak hardware, Cmd 128 may involve an
+// MD5 re-check of the file before it responds.
+await sdcp.startPrint(ip, mainboardId, remoteFileName, 30000)
 console.log('  printer acknowledged (Ack=0)')
 
 const POLL_COUNT = 6
