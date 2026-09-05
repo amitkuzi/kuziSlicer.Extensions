@@ -56,21 +56,18 @@ const plugin: PrinterExtensionPlugin = {
 
   async uploadFile(conn: PrinterConnection, gcode: string, fileName: string) {
     await sdcp.uploadFile(conn.ip, gcode, fileName)
-    // The name to pass to startPrint isn't simply what we uploaded as --
-    // the printer prepends its own storage path. Resolve the authoritative
-    // stored name from the printer's own file list rather than guess the
-    // path convention (see sdcp.ts's resolveStoredFileName doc comment).
-    // Falls back to the bare fileName if the lookup itself fails (e.g. a
-    // firmware/protocol variant without Cmd 258), so upload still succeeds
-    // in that case even if the subsequent startPrint then has to guess.
+    // startPrint always takes the bare fileName (confirmed against Elegoo's
+    // own client -- see sdcp.ts's verifyFileUploaded doc comment). This is
+    // just a best-effort existence check via GET_FILE_LIST, not a rename;
+    // non-fatal if it fails (e.g. a firmware/protocol variant without Cmd
+    // 258) since startPrint doesn't depend on its result.
     const mainboardId = await resolveMainboardId(conn)
     try {
-      const remoteFileName = await sdcp.resolveStoredFileName(conn.ip, mainboardId, fileName)
-      return { remoteFileName }
+      await sdcp.verifyFileUploaded(conn.ip, mainboardId, fileName)
     } catch (err) {
-      console.warn(`[elegoo-centauri-carbon] could not resolve stored file name via GET_FILE_LIST, falling back to bare filename: ${err instanceof Error ? err.message : String(err)}`)
-      return { remoteFileName: fileName }
+      console.warn(`[elegoo-centauri-carbon] could not verify upload via GET_FILE_LIST (continuing anyway): ${err instanceof Error ? err.message : String(err)}`)
     }
+    return { remoteFileName: fileName }
   },
 
   async startPrint(conn: PrinterConnection, remoteFileName: string): Promise<PrintCommandResult> {

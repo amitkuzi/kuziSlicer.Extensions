@@ -52,19 +52,21 @@ const fileName = path.basename(gcodePath)
 console.log(`Uploading ${fileName} (${gcode.length} bytes) ...`)
 await sdcp.uploadFile(ip, gcode, fileName)
 
-// The printer stores the file under its own path convention, not the bare
-// name given to uploadFile -- resolve the real stored name via GET_FILE_LIST
-// before startPrint. (Bug found live: this script used to pass the bare
-// name straight to startPrint, which got Ack=2/rejected -- or, worse, no
-// response at all and the printer's SDCP services going dark shortly after.
-// Never repeat that call with an unresolved filename.)
-const remoteFileName = await sdcp.resolveStoredFileName(ip, mainboardId, fileName)
-console.log(`  uploaded, resolved stored name: ${remoteFileName}`)
+// Best-effort existence check via GET_FILE_LIST -- NOT a filename rewrite.
+// startPrint always takes the bare fileName (confirmed against Elegoo's own
+// elegoo-link SDK, used by ElegooSlicer itself); GET_FILE_LIST's entries are
+// path-prefixed only for display, that's not what Cmd 128 expects.
+try {
+  await sdcp.verifyFileUploaded(ip, mainboardId, fileName)
+  console.log('  upload verified via GET_FILE_LIST')
+} catch (err) {
+  console.log(`  (could not verify via GET_FILE_LIST, continuing anyway: ${err.message})`)
+}
 
 console.log('Sending start-print command ...')
 // Generous timeout: on this printer's weak hardware, Cmd 128 may involve an
 // MD5 re-check of the file before it responds.
-await sdcp.startPrint(ip, mainboardId, remoteFileName, 30000)
+await sdcp.startPrint(ip, mainboardId, fileName, 30000)
 console.log('  printer acknowledged (Ack=0)')
 
 const POLL_COUNT = 6

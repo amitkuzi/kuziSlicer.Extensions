@@ -219,21 +219,23 @@ export async function getFileList(
 }
 
 /**
- * The name a just-uploaded file ends up stored under is not simply the
- * fileName given to uploadFile() -- the printer prepends its own storage
- * path (observed on real firmware: "/local//<fileName>", the doubled slash
- * being the firmware's own concatenation quirk, not something to
- * second-guess). Rather than hardcode that shape (which could differ across
- * firmware/storage backends), look it up from the printer's own
- * authoritative GET_FILE_LIST after upload, matching by suffix.
+ * Confirm a just-uploaded file actually landed, via GET_FILE_LIST, before
+ * trusting startPrint with it. NOTE: the file list itself shows entries
+ * prefixed with the storage path (e.g. "/local//<fileName>") -- that is
+ * purely how the firmware *displays* a stored file, and is NOT what
+ * startPrint's `Filename` field should contain. Elegoo's own client
+ * (elegoo-link SDK, used by ElegooSlicer) always sends the bare fileName to
+ * Cmd 128, regardless of what GET_FILE_LIST shows -- confirmed against real
+ * hardware. Do not "fix" startPrint by passing this function's resolved
+ * name into it.
  */
-export async function resolveStoredFileName(
+export async function verifyFileUploaded(
   ip: string,
   mainboardId: string,
   fileName: string,
   timeoutMs = 8000,
   wsPort = DEFAULT_PORTS.ws
-): Promise<string> {
+): Promise<void> {
   // The printer's file-list backend doesn't always register a just-uploaded
   // file instantly -- observed live: a lookup immediately after a successful
   // upload can miss it, while the exact same file is present a couple of
@@ -242,28 +244,61 @@ export async function resolveStoredFileName(
   const RETRY_DELAY_MS = 2000
   for (let attempt = 1; attempt <= RETRIES; attempt++) {
     const entries = await getFileList(ip, mainboardId, '/local/', timeoutMs, wsPort)
-    const match = entries.find((e) => e.name === fileName || e.name.endsWith('/' + fileName))
-    if (match) return match.name
+    const found = entries.some((e) => e.name === fileName || e.name.endsWith('/' + fileName))
+    if (found) return
     if (attempt < RETRIES) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
   }
   throw new Error(`Uploaded file "${fileName}" not found in the printer's own file list after upload (waited ${(RETRIES - 1) * RETRY_DELAY_MS}ms)`)
 }
 
+export interface StartPrintOptions {
+  autoBedLeveling?: boolean
+  /** 0 = textured high-temp plate, 1 = smooth low-temp plate. */
+  heatedBedType?: 0 | 1
+  enableTimeLapse?: boolean
+}
+
 /**
- * Cmd 128 (start print). Payload is the minimal documented shape
- * ({Filename, StartLayer}) -- pycentauri's extra fields
- * (Calibration_switch, PrintPlatformType, Tlp_Switch, slot_map,
- * path_prefix) caused real firmware (V0.4.0-o) to reject the command with
- * Ack 2 (NOT_FOUND) even though the file was confirmed present.
+ * Cmd 128 (start print). Payload verified against Elegoo's own C++ SDK
+ * (github.com/ELEGOO-3D/elegoo-link, elegoo_fdm_cc_message_adapter.cpp,
+ * used by ElegooSlicer itself -- confirmed working live against this same
+ * printer). `Filename` is the bare name given to uploadFile, never a
+ * path-prefixed one.
+ *
+ * A prior version of this function sent only `{Filename, StartLayer}`,
+ * reasoning that pycentauri's extra fields were unrecognized cruft causing
+ * an Ack=2 rejection on older firmware -- that theory was wrong.
+ * `Calibration_switch`/`PrintPlatformType`/`Tlp_Switch`/`slot_map` are
+ * fields the real client always sends (with these off/empty defaults when
+ * not configured), not optional. Omitting them didn't just risk a clean
+ * Ack=2 -- live testing reproduced the printer's whole SDCP network stack
+ * going unresponsive (crashing, not merely busy) shortly after sending Cmd
+ * 128 without them, 5 times in a row regardless of Filename correctness.
+ * Never go back to the minimal-payload shape.
  */
 export async function startPrint(
   ip: string,
   mainboardId: string,
   remoteFileName: string,
   timeoutMs = 15000,
-  wsPort = DEFAULT_PORTS.ws
+  wsPort = DEFAULT_PORTS.ws,
+  options: StartPrintOptions = {}
 ): Promise<void> {
-  const responseData = await sendCommand(ip, mainboardId, CMD_START_PRINT, { Filename: remoteFileName, StartLayer: 0 }, timeoutMs, wsPort)
+  const responseData = await sendCommand(
+    ip,
+    mainboardId,
+    CMD_START_PRINT,
+    {
+      Filename: remoteFileName,
+      StartLayer: 0,
+      Calibration_switch: options.autoBedLeveling ? 1 : 0,
+      PrintPlatformType: options.heatedBedType ?? 0,
+      Tlp_Switch: options.enableTimeLapse ? 1 : 0,
+      slot_map: [],
+    },
+    timeoutMs,
+    wsPort
+  )
   const ack = responseData?.Ack as number | undefined
   if (ack !== 0) {
     const reason = (ack !== undefined && PRINT_ACK_MESSAGES[ack]) || `unknown Ack code ${ack}`

@@ -63,18 +63,30 @@ async function testElegooProtocol() {
     assert.equal(remoteName, 'testbench.gcode')
     console.log('PASS: elegoo-centauri-carbon uploadFile()')
 
-    // Regression test for the real-hardware bug found during live validation:
-    // the printer stores an uploaded file under its own path convention
-    // ("/local//testbench.gcode"), not the bare filename given to
-    // uploadFile() -- startPrint() must be given that stored name, resolved
-    // via GET_FILE_LIST, not the bare name it was uploaded as.
-    const storedName = await sdcp.resolveStoredFileName('127.0.0.1', MAINBOARD_ID, 'testbench.gcode', 5000, ports.ws)
-    assert.equal(storedName, '/local//testbench.gcode', 'resolveStoredFileName must return the printer\'s own stored path, not the bare upload filename')
-    console.log('PASS: elegoo-centauri-carbon resolveStoredFileName() (regression: bare-filename startPrint gets Ack=2 on real firmware)')
+    // GET_FILE_LIST-based existence check -- verifies the file is present,
+    // does NOT rewrite the name startPrint should use (that's always bare,
+    // per Elegoo's own client -- see sdcp.ts's verifyFileUploaded doc).
+    await sdcp.verifyFileUploaded('127.0.0.1', MAINBOARD_ID, 'testbench.gcode', 5000, ports.ws)
+    console.log('PASS: elegoo-centauri-carbon verifyFileUploaded()')
 
     mock.state.nextStartPrintAck = 0
     await sdcp.startPrint('127.0.0.1', MAINBOARD_ID, 'testbench.gcode', 5000, ports.ws)
     console.log('PASS: elegoo-centauri-carbon startPrint() Ack=0 resolves')
+
+    // Regression test for the real root cause found via live validation +
+    // Elegoo's own SDK source: startPrint's payload must include
+    // Calibration_switch/PrintPlatformType/Tlp_Switch/slot_map (with off/
+    // empty defaults) alongside Filename/StartLayer -- a prior "minimal
+    // payload" version omitting these was suspected of crashing the
+    // printer's SDCP stack outright on repeated live attempts.
+    const sentPayload = mock.state.lastStartPrintPayload
+    assert.equal(sentPayload.Filename, 'testbench.gcode', 'Filename must be the bare uploaded name, never path-prefixed')
+    assert.equal(sentPayload.StartLayer, 0)
+    assert.equal(sentPayload.Calibration_switch, 0)
+    assert.equal(sentPayload.PrintPlatformType, 0)
+    assert.equal(sentPayload.Tlp_Switch, 0)
+    assert.deepEqual(sentPayload.slot_map, [])
+    console.log('PASS: elegoo-centauri-carbon startPrint() sends the full required payload shape (regression: minimal {Filename,StartLayer}-only payload is suspected of crashing real firmware)')
 
     mock.state.nextStartPrintAck = 2
     await assert.rejects(

@@ -35,6 +35,19 @@ Required coverage for any plugin claiming a capability:
   response" as success instead of checking the response's own status code.
   Any new printer plugin must be tested against at least one real "rejected"
   response code from its protocol, not just the happy path.
+  A second, harder-won lesson from the same command: don't assume a vendor
+  protocol's "minimal" documented payload is the whole story. The Centauri
+  Carbon's start-print command *looked* like it only needed `{Filename,
+  StartLayer}` per community docs, and a mock test against that assumption
+  passes fine -- but real firmware expected several more fields
+  (`Calibration_switch`, `PrintPlatformType`, `Tlp_Switch`, `slot_map`) that
+  the vendor's own official client always sends, and omitting them didn't
+  just get politely rejected, it was suspected of crashing the printer's
+  whole network stack on repeated live attempts. A mock server can only
+  catch this if the test asserts on the *shape of what was sent*, not just
+  whether the mock's canned response resolves -- when in doubt, find and
+  read the vendor's own reference client instead of trusting a payload guess
+  the mock will happily accept.
 - **status**: a status payload from the mock server parses into the correct
   `PrinterStatusInfo` fields (state, temps, layer/progress).
 - **pause/resume/cancel** (if claimed): each resolves on an accepted

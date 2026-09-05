@@ -48,6 +48,7 @@ export function startMockSdcpServer({ discoveryPort, wsPort, uploadPort, mainboa
         return
       }
       const cmd = msg?.Data?.Cmd
+      if (cmd === 128) state.lastStartPrintPayload = msg?.Data?.Data
       const respond = (dataPayload) =>
         ws.send(
           JSON.stringify({
