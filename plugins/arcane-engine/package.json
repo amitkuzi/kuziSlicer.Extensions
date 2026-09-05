@@ -1,0 +1,16 @@
+{
+  "name": "kuziSlicer-arcane-engine",
+  "version": "0.1.0",
+  "description": "Slicing engine plugin for kuziSlicer (perimeters, infill, G-code) — GPL-3.0-or-later",
+  "type": "module",
+  "main": "dist/index.js",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node --test dist/*.test.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.1.0"
+  }
+}
