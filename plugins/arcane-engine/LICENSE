@@ -1,0 +1,11 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This plugin ("arcane-engine") is licensed under the GNU General Public
+License v3.0 or later. Full license text: https://www.gnu.org/licenses/gpl-3.0.txt
+
+This license applies ONLY to this plugin directory (kuziSlicer.extensions's
+"reuse GPLv3 engine code" path, per PRD-3d-slicer-unified.md §15 and
+HLD-3d-slicer-P0.md §0/§1.1). It runs as an isolated OS subprocess and
+communicates with the host over stdio/REST — it does not link against, and
+does not impose GPL obligations on, kuziSlicer, kuziSlicer.PluginHost, or
+any other plugin in this repository.
