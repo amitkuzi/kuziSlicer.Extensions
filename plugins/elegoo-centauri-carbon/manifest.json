@@ -1,0 +1,11 @@
+{
+  "name": "elegoo-centauri-carbon",
+  "version": "1.0.0",
+  "title": "Elegoo Centauri Carbon",
+  "vendor": "Elegoo",
+  "type": "rapid-printer-extension",
+  "protocol": "sdcp-v3",
+  "nozzleDiameters": [0.2, 0.4, 0.6, 0.8],
+  "capabilities": ["discover", "upload", "print", "pause", "resume", "cancel", "status", "camera"],
+  "entrypoint": "dist/index.js"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "template-printer-extension",
+  "version": "0.1.0",
+  "title": "TODO: Printer Display Name",
+  "vendor": "TODO: Vendor",
+  "type": "rapid-printer-extension",
+  "protocol": "TODO",
+  "nozzleDiameters": [0.4],
+  "capabilities": ["discover", "upload", "print", "status"],
+  "entrypoint": "dist/index.js"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "kuziSlicer-printer-extension-template",
+  "version": "0.1.0",
+  "description": "Template for a kuziSlicer rapid printer extension plugin",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.1.0"
+  }
+}

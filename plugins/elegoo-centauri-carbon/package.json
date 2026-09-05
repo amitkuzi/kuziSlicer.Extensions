@@ -1,0 +1,20 @@
+{
+  "name": "kuziSlicer-elegoo-centauri-carbon",
+  "version": "1.0.0",
+  "description": "kuziSlicer rapid printer extension for the Elegoo Centauri Carbon (SDCP v3, stock + OpenCentauri firmware)",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "ws": "^8.14.2",
+    "axios": "^1.6.0",
+    "form-data": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.1.0",
+    "@types/ws": "^8.5.10"
+  }
+}
