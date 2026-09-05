@@ -234,12 +234,19 @@ export async function resolveStoredFileName(
   timeoutMs = 8000,
   wsPort = DEFAULT_PORTS.ws
 ): Promise<string> {
-  const entries = await getFileList(ip, mainboardId, '/local/', timeoutMs, wsPort)
-  const match = entries.find((e) => e.name === fileName || e.name.endsWith('/' + fileName))
-  if (!match) {
-    throw new Error(`Uploaded file "${fileName}" not found in the printer's own file list after upload`)
+  // The printer's file-list backend doesn't always register a just-uploaded
+  // file instantly -- observed live: a lookup immediately after a successful
+  // upload can miss it, while the exact same file is present a couple of
+  // seconds later. Safe to retry (read-only query, unlike startPrint).
+  const RETRIES = 5
+  const RETRY_DELAY_MS = 2000
+  for (let attempt = 1; attempt <= RETRIES; attempt++) {
+    const entries = await getFileList(ip, mainboardId, '/local/', timeoutMs, wsPort)
+    const match = entries.find((e) => e.name === fileName || e.name.endsWith('/' + fileName))
+    if (match) return match.name
+    if (attempt < RETRIES) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
   }
-  return match.name
+  throw new Error(`Uploaded file "${fileName}" not found in the printer's own file list after upload (waited ${(RETRIES - 1) * RETRY_DELAY_MS}ms)`)
 }
 
 /**
