@@ -50,8 +50,16 @@ if (preStatus.state !== 'idle') {
 const gcode = fs.readFileSync(gcodePath, 'utf-8')
 const fileName = path.basename(gcodePath)
 console.log(`Uploading ${fileName} (${gcode.length} bytes) ...`)
-const remoteFileName = await sdcp.uploadFile(ip, gcode, fileName)
-console.log(`  uploaded as: ${remoteFileName}`)
+await sdcp.uploadFile(ip, gcode, fileName)
+
+// The printer stores the file under its own path convention, not the bare
+// name given to uploadFile -- resolve the real stored name via GET_FILE_LIST
+// before startPrint. (Bug found live: this script used to pass the bare
+// name straight to startPrint, which got Ack=2/rejected -- or, worse, no
+// response at all and the printer's SDCP services going dark shortly after.
+// Never repeat that call with an unresolved filename.)
+const remoteFileName = await sdcp.resolveStoredFileName(ip, mainboardId, fileName)
+console.log(`  uploaded, resolved stored name: ${remoteFileName}`)
 
 console.log('Sending start-print command ...')
 await sdcp.startPrint(ip, mainboardId, remoteFileName)
